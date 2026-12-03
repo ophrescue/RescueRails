@@ -52,7 +52,10 @@ RUN git clone https://github.com/rbenv/rbenv.git $RBENV_ROOT && \
     git clone https://github.com/rbenv/ruby-build.git $RBENV_ROOT/plugins/ruby-build
 
 ARG RUBY_VERSION=3.4.13
-RUN rbenv install $RUBY_VERSION && rbenv global $RUBY_VERSION
+# Pull first: the clone above is usually a cached layer, which may predate
+# this Ruby version's ruby-build definition.
+RUN git -C $RBENV_ROOT/plugins/ruby-build pull && \
+    rbenv install $RUBY_VERSION && rbenv global $RUBY_VERSION
 
 RUN gem install bundler -v 2.4.22
 

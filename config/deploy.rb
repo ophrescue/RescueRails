@@ -131,7 +131,9 @@ namespace :deploy do
   # we've added
   after 'deploy:setup_config', 'monit:restart'
 
-  after 'deploy:restart', 'systemd:puma:reload-or-restart'
+  # Order matters: install the units before restarting anything.
+  after 'deploy:restart', 'units:refresh'
+  after 'deploy:restart', 'units:restart_puma'
   after 'deploy:restart', 'systemd:delayed_job:restart'
 
   # As of Capistrano 3.1, the `deploy:restart` task is not called

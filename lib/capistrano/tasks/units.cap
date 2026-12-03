@@ -1,0 +1,44 @@
+# A reload of Puma is a phased restart: it replaces the workers but keeps the
+# master process, and the workers inherit the master's Ruby and loaded gem
+# versions. So a change to either needs a full restart. To tell, the Puma unit
+# records this fingerprint every time it starts the master (ExecStartPre), and
+# a deploy compares it with the release it just published.
+set :puma_fingerprint_file, -> { "#{shared_path}/tmp/pids/puma.fingerprint" }
+set :puma_fingerprint_command, -> {
+  "cat #{current_path}/Gemfile.lock #{current_path}/.ruby-version | sha256sum"
+}
+
+namespace :units do
+  # The Ruby version is written into the installed systemd units, so every
+  # deploy re-renders them. Otherwise a Ruby bump leaves the services starting
+  # under the old Ruby, and Bundler refuses to boot the app.
+  desc "Re-render and install the systemd units for the current release's Ruby"
+  task :refresh do
+    on roles(:app) do
+      # Read from the release being served rather than from this checkout's
+      # config/deploy.rb, so that deploy:rollback across a Ruby bump installs
+      # units matching the older release.
+      set :rbenv_ruby, capture(:cat, current_path.join('.ruby-version')).strip
+    end
+
+    invoke 'systemd:puma:setup'
+    invoke 'systemd:delayed_job:setup'
+  end
+
+  desc "Reload Puma, or fully restart it if Ruby or the gems have changed"
+  task :restart_puma do
+    on roles(:app) do
+      service = fetch(:systemd_puma_service)
+      started_with = capture(:cat, fetch(:puma_fingerprint_file), raise_on_non_zero_exit: false).strip
+      release = capture(fetch(:puma_fingerprint_command)).strip
+
+      # A missing fingerprint means we can't tell what the master is running,
+      # so that restarts too.
+      if test(:systemctl, 'is-active', '--quiet', service) && started_with == release
+        sudo :systemctl, 'reload', service
+      else
+        sudo :systemctl, 'restart', service
+      end
+    end
+  end
+end

@@ -1473,6 +1473,33 @@ version change): DONE**
   multipart sign-in POST with a bad password was parsed and returned 401,
   and asset URLs returned 200.
 
+**Pass 18 — Deploys refresh the systemd units (no Rails/Ruby version
+change): DONE**
+
+- Production failure after the Pass 15 Ruby bump: the installed systemd
+  units still selected the old Ruby, so Puma and delayed_job crash-looped
+  with `Bundler::RubyVersionMismatch`. The Ruby version is written into
+  the units, and only `deploy:setup_config` rewrote them; a normal deploy
+  did not, and its Puma reload keeps the old master process.
+- Fix (`lib/capistrano/tasks/units.cap`): every deploy and rollback
+  re-installs the units using the release's `.ruby-version`.
+- Also found, and confirmed on a stand-in app: a Puma phased restart
+  (reload) serves the new release's code with the **old gem versions**,
+  because workers inherit what the master loaded. So earlier gem bumps,
+  security fixes included, only took effect at the next full restart.
+- Fix: the Puma unit records a checksum of `Gemfile.lock` and
+  `.ruby-version` on each start. A deploy reloads Puma only if it is active
+  and the checksum matches the release; otherwise it restarts it fully (a
+  brief outage on each host). delayed_job already restarted fully.
+- `prune_bundler` was considered and not used: it would not cover Puma or
+  Ruby upgrades, and was not tried with this app.
+- Checked first with a stubbed Capistrano backend, then by a real deploy to
+  one production host: units re-rendered, Puma and delayed_job came up, the
+  recorded checksum matched the release. That deploy took the full-restart
+  path (Puma was down); the reload path has not yet run on a real host.
+- Workers take roughly 40 seconds to boot, which is about how long a full
+  restart leaves a host without the app.
+
 **Next pass: not yet decided.** The CVE-driven Rails/Ruby upgrade series
 is complete (Rails 8.1.4.1 on Ruby 3.4.13, `bundle-audit` at 0
 advisories). Remaining candidates: brakeman for SAST, wiring

@@ -147,6 +147,8 @@ Deployment uses Capistrano (`cap production deploy`). Because this repository is
 2. Replace the placeholders with the real production hosts (ask a maintainer). Never commit this file; it is listed in `.gitignore`.
 3. Check it with `cap production doctor:servers` before deploying.
 
+Each deploy re-installs the app's systemd units using the release's `.ruby-version`, and fully restarts Puma (a brief outage) instead of reloading it if `Gemfile.lock` or the Ruby version has changed since it started. A new Ruby version must already be installed on the hosts.
+
 If the file is missing, `cap production ...` aborts with a message saying so. Please also keep hostnames, IPs, server paths and credentials out of commits, issues and PR descriptions.
 
 ## Contributing

@@ -1450,6 +1450,29 @@ change): DONE**
   Dependabot PRs (left to the maintainers), and the standing list from
   earlier passes.
 
+**Pass 17 — Dependabot alerts: four-gem security bump (no Rails/Ruby
+version change): DONE**
+(branch `security/dependabot-alerts`; lockfile-only, no Gemfile change)
+
+- `bundle update rack websocket-driver websocket-extensions addressable
+  --conservative`: rack 3.2.8 → 3.2.9, websocket-driver 0.8.2 → 0.9.2,
+  websocket-extensions 0.1.5 → 0.3.0, addressable 2.9.2 → 2.10.0. Nothing
+  else moved.
+- Sources: `bundle-audit` (3 advisories before, 0 after) and GitHub's
+  advisory database matched against the lockfile, which also listed the
+  `addressable` and `websocket-extensions` advisories that `bundle-audit`
+  did not. `yarn audit`: 0 before and after.
+- `addressable` 2.10.0 has breaking changes (stricter URI and template
+  parsing). No app code calls it; its dependents in the lockfile are
+  `capybara`, `ferrum` and `launchy`.
+- The open Dependabot group PR was not used: it also moves unrelated gems,
+  including major bumps of transitive ones.
+- Full RSpec suite: baseline 748 examples, 0 failures, 12 pending (seed
+  1111); after the change 748/0/12 on two seeds (1111 and 4242).
+  `zeitwerk:check` and `yarn build` clean. On a real Puma server a
+  multipart sign-in POST with a bad password was parsed and returned 401,
+  and asset URLs returned 200.
+
 **Next pass: not yet decided.** The CVE-driven Rails/Ruby upgrade series
 is complete (Rails 8.1.4.1 on Ruby 3.4.13, `bundle-audit` at 0
 advisories). Remaining candidates: brakeman for SAST, wiring

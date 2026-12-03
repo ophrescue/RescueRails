@@ -1493,10 +1493,14 @@ change): DONE**
   brief outage on each host). delayed_job already restarted fully.
 - `prune_bundler` was considered and not used: it would not cover Puma or
   Ruby upgrades, and was not tried with this app.
-- Checked first with a stubbed Capistrano backend, then by a real deploy to
-  one production host: units re-rendered, Puma and delayed_job came up, the
-  recorded checksum matched the release. That deploy took the full-restart
-  path (Puma was down); the reload path has not yet run on a real host.
+- Checked first with a stubbed Capistrano backend, then by real deploys to
+  production: units re-rendered, Puma and delayed_job came up, and the
+  recorded checksum matched the release on every host. Both restart paths
+  ran for real: full restart (no running Puma, or no checksum yet), and
+  reload (a later deploy kept the same master and replaced its workers).
+- After those deploys, the database, cache, S3 object lookup and SMTP login
+  checks passed on every host. Signing in, uploading, sending mail and
+  running a background job were not exercised.
 - Workers take roughly 40 seconds to boot, which is about how long a full
   restart leaves a host without the app.
 
